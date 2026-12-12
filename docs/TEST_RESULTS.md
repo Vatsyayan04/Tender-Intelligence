@@ -7,7 +7,7 @@ All results below were produced on 11 Dec 2026 on a Windows 11 laptop (RTX 4050 
 ```
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
-57 passed, 1 warning in 5.13s
+72 passed, 1 warning in 5.4s
 ```
 
 | File | Covers |
@@ -100,3 +100,43 @@ Run against a real GeM bid PDF (GeM-Bidding-10279107.pdf) with the local Ollama 
 |---|---|---|
 | Past experience required? | "3 years … relaxed to 1 year for MSEs", 2 citations, both **verified** on p.2 | 39.9 s (includes cold model load) |
 | Radar warranty period? | "Not specified in this document." (the bid does not mention it) | 4.1 s |
+
+## System check (12–13 Dec 2026)
+
+A full check of the running system against the live database (444 real GeM bids), followed by fixes. Every fix below has a test, and the suite is now **72 passed**.
+
+**Passed as-is**
+
+| Check | Result |
+|---|---|
+| Data integrity | 444/444 tenders are live GeM records with an https link on bidplus.gem.gov.in; 0 estimated values without a cited source; all 4 client profiles flagged fictional |
+| AI claim honesty | All 427 stored AI document claims re-verified against the PDF text: 427 consistent with their stored "verified" flag, 0 mismatches |
+| Eligibility gate | 0 qualified matches with a confirmed eligibility failure |
+| Secrets | Gemini key found in 0 commits, 0 tracked files, 0 frontend build files; settings API returns no keys |
+| External sending | No code path sends email, WhatsApp or any message |
+| API | 14 read endpoints: all HTTP 200, slowest 0.6 s |
+| UI | All 10 pages loaded in Edge with 0 console errors |
+| GeM outage (real) | BidPlus returned HTTP 502 for the whole evening; run 9 logged it and completed all later steps on stored data |
+| LLM fallback (real) | Gemini daily quota exhausted during run 9; Ollama answered 240 requests; 14 documents analysed while the model was unavailable were re-read (e.g. 13/13, 14/14 claims verified) |
+
+**Found and fixed**
+
+| Problem | Fix |
+|---|---|
+| A draft could be approved after its match became ineligible or its bid closed (approval did not re-check) | Approval and regeneration re-check the match (HTTP 409); stale pending drafts are withdrawn with the reason. On the live data: 9 withdrawn (6 closed bids, 3 confirmed-ineligible) |
+| Briefs and drafts were written for bids that had already closed | Only open, not-ineligible matches get new briefs/drafts |
+| After a failed GeM connection, every later GeM session in the run failed ("Playwright Sync API inside the asyncio loop") | A failed open now stops Playwright; once GeM is down or blocked, later steps skip it instead of retrying |
+| A portal 502 was reported as "timeout" after a 45 s wait | 5xx responses are reported as such, immediately |
+| Windows Modern Standby froze a run for 50 minutes | Runs ask Windows not to idle-sleep while working (a closed lid still sleeps) |
+| An interrupted run still showed a "running" step | Startup closes such steps as "interrupted" |
+| 42 of 54 AI emails were a single block of text | Email layout added to the prompt; existing pending drafts re-spaced (whitespace only, no word changed) |
+| Document Q&A on a small model answered "Not specified" for a value that was in the bid (turnover, p.1) | Question-focused excerpts; a miss in a partial read is reported as "requires verification" |
+| Settings said "falling back to rules"; deadlines said "closed 1d ago" for 11 hours; "1 days left" | Fallback status shown; accurate hours/days wording |
+| Frontend bundle over 500 kB | Pages load on demand; vendor and chart libraries in separate cached chunks |
+
+**Known limitations (not fixed)**
+
+* Gemini free tier: about 500 requests/day; a full run can use most of it. The fallback keeps runs working, at lower speed and accuracy; a paid-tier key removes the limit.
+* The local model reads at most about 5,000 characters of a long bid, so its findings on long documents are less complete; they are labelled and redone by Gemini later.
+* The API has no login. It listens only on 127.0.0.1, which is fine on one laptop but not for shared or hosted use.
+* Scheduled runs need the laptop awake; a closed lid still sleeps.
