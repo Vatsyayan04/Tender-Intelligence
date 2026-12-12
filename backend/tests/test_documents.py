@@ -59,3 +59,35 @@ def test_llm_disabled_falls_back_to_rules():
     r = analyse_document(BID, "bid.pdf", "UAV", use_llm=True)  # LLM_PROVIDER=none in tests
     assert r["method"] == "rules"
     assert r["data"]["technical_specifications"]["method"] == "rules"
+
+
+def _fake_answer(monkeypatch, **answer):
+    from app.services import documents as D
+
+    def fake(task, system, user, out, use_cache=True):
+        assert task == "doc_qa" and "<untrusted_document" in user      # document text is fenced as untrusted
+        return out.model_validate(answer), "llm:test/model"
+    monkeypatch.setattr(D.llm, "complete_json", fake)
+    return D
+
+
+def test_document_answer_with_verified_citation(monkeypatch):
+    D = _fake_answer(monkeypatch, found=True, answer="The bid requires 3 years of past experience.",
+                     citations=[{"page": 1, "quote": "Years of Past Experience Required for 3 Year (s)"}])
+    pages = extract_pdf(BID)["pages"]
+    res = D.answer_question(pages, BID.name, "How much experience is required?")
+    assert res["status"] == "verified" and res["citations"][0]["page"] == 1
+
+
+def test_document_answer_with_invented_quote_is_flagged(monkeypatch):
+    D = _fake_answer(monkeypatch, found=True, answer="Bidders need AS9100 certification.",
+                     citations=[{"page": 2, "quote": "AS9100 certification mandatory for all bidders"}])
+    res = D.answer_question(extract_pdf(BID)["pages"], BID.name, "Which certifications are needed?")
+    assert res["status"] == "requires_verification"
+    assert res["citations"][0]["status"] == "requires_verification"
+
+
+def test_document_answer_not_found_is_not_specified(monkeypatch):
+    D = _fake_answer(monkeypatch, found=False, answer="anything", citations=[])
+    res = D.answer_question(extract_pdf(BID)["pages"], BID.name, "What is the warranty period for the radar?")
+    assert res == {**res, "status": "not_found", "answer": "Not specified in this document.", "citations": []}

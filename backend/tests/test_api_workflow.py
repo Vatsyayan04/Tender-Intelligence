@@ -156,3 +156,11 @@ def test_settings_weights_validation(client):
     assert client.put("/api/settings", json={"match_weights": {"capability": -5}}).status_code == 400
     r = client.put("/api/settings", json={"match_weights": {**s["match_weights"], "capability": 40}})
     assert r.json()["match_weights"]["capability"] == 40
+
+
+def test_document_question_needs_the_model(client, imported):
+    t = client.get(f"/api/tenders/{imported['tender_id']}").json()
+    doc_id = t["documents"][0]["id"]
+    assert client.post(f"/api/documents/{doc_id}/ask", json={"question": ""}).status_code == 400
+    r = client.post(f"/api/documents/{doc_id}/ask", json={"question": "What experience is required?"})
+    assert r.status_code == 503 and "never produced without it" in r.json()["detail"]   # LLM disabled in tests

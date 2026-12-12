@@ -7,16 +7,16 @@ All results below were produced on 11 Dec 2026 on a Windows 11 laptop (RTX 4050 
 ```
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
-53 passed, 1 warning in 8.35s
+57 passed, 1 warning in 5.13s
 ```
 
 | File | Covers |
 |---|---|
 | `test_gem_connector.py` | Listing normalisation from a real GeM listing page, generic-title fallback, IST dates, status mapping, source links, robots.txt guard, content-hash change detection |
-| `test_documents.py` | Real GeM bid PDF (GEM/2026/B/8291557) and RA PDF: field extraction with page references, bilingual label handling, "Not specified" for absent fields, RA → parent-bid link, claim-quote verification, injection-delimiter escaping |
+| `test_documents.py` | Real GeM bid PDF (GEM/2026/B/8291557) and RA PDF: field extraction with page references, bilingual label handling, "Not specified" for absent fields, RA → parent-bid link, claim-quote verification, injection-delimiter escaping, document Q&A (verified page citation, invented quote flagged as requiring verification, absent fact → "Not specified") |
 | `test_relevance_matching.py` | Two-stage relevance (negative terms, word boundaries, canonical subsectors), eligibility logic (confirmed failure blocks qualification, unknown ≠ eligible, MSE/startup relaxation, certifications, expired bids), licence requirements from verified findings (missing licence blocks; OEM-satisfiable or post-award requirements stay unknown; unverified findings never decide), configurable weights |
-| `test_api_workflow.py` | End-to-end API: PDF import → classify → match → brief → drafts → edit/approve/reject persistence → deadlines → digest; CSV validation; settings; run survives a GeM outage with the LLM disabled |
-| `test_llm_gemini.py` | Gemini request shape (JSON schema, thinking level, key sent in header only), 400 → plain-JSON fallback, empty/blocked response rejected, per-step model routing, stale-model detection, cache-only mode makes no provider calls |
+| `test_api_workflow.py` | End-to-end API: PDF import → classify → match → brief → drafts → edit/approve/reject persistence → deadlines → digest; CSV validation; settings; run survives a GeM outage with the LLM disabled; document Q&A rejects empty questions and returns 503 without a model |
+| `test_llm_gemini.py` | Gemini request shape (JSON schema, thinking level, key sent in header only), 400 → plain-JSON fallback, empty/blocked response rejected, per-step model routing, stale-model detection, cache-only mode makes no provider calls, cached answers still served while the circuit is open, template/unavailable output upgraded when a model returns |
 
 Tests run offline with the LLM disabled (`LLM_PROVIDER=none`) and HTTP mocked where needed, so they are deterministic.
 
@@ -91,3 +91,12 @@ Defect found and fixed: all 10 corrigendum checks in run 5 failed with `Failed t
 * Defect found and fixed: while the circuit was open, cached LLM answers were ignored as well. Cached answers are now always served first because they cost nothing. Run 7 restored **125 Gemini capability judgements from the cache with zero API calls**.
 * Template and fallback output (`template`, `rules (LLM unavailable …)`) and results from earlier models are upgraded automatically on the next run where the LLM is available. Approved, rejected and edited drafts are never touched.
 * For unattended daily runs, use a billing-enabled Gemini key (paid tier) or the local Ollama provider.
+
+## Document Q&A — live check (12 Dec 2026)
+
+Run against a real GeM bid PDF (GeM-Bidding-10279107.pdf) with the local Ollama model, because the Gemini free-tier daily quota was exhausted at the time.
+
+| Question | Result | Time |
+|---|---|---|
+| Past experience required? | "3 years … relaxed to 1 year for MSEs", 2 citations, both **verified** on p.2 | 39.9 s (includes cold model load) |
+| Radar warranty period? | "Not specified in this document." (the bid does not mention it) | 4.1 s |

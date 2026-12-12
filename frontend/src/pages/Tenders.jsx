@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Search, FileText, FileSearch, RefreshCw, ScanSearch, ExternalLink, ShieldCheck, AlertTriangle, History, Download, ArrowLeft, PanelsTopLeft } from 'lucide-react'
+import { Search, FileText, FileSearch, RefreshCw, ScanSearch, ExternalLink, ShieldCheck, AlertTriangle, History, Download, ArrowLeft, PanelsTopLeft, SendHorizontal, Sparkles, Loader2 } from 'lucide-react'
 import { api, qs } from '../api'
 import { useAgent } from '../App'
 import { useFetch, Spinner, ErrorBox, PageHeader, Badge, OriginBadge, DeadlinePill, ScoreBar, EligBadge, Drawer, Field, SourceLink, Empty, fmtIST, fmtINR, fmtDate, ago, methodLabel } from '../components/ui'
@@ -49,7 +49,19 @@ function DocWorkspace({ t, onClose }) {
   const [docId, setDocId] = useState(docs.find((d) => d.filename?.includes('Bidding'))?.id || docs[0]?.id)
   const [page, setPage] = useState(1)
   const [tab, setTab] = useState('terms')
+  const [question, setQuestion] = useState('')
+  const [qa, setQa] = useState([])
+  const [asking, setAsking] = useState(false)
   const a = t.analysis || {}
+  const ask = async (e) => {
+    e.preventDefault()
+    const q = question.trim()
+    if (!q || asking || !docId) return
+    setAsking(true); setTab('ask'); setQuestion('')
+    try { const r = await api.post(`/documents/${docId}/ask`, { question: q }); setQa((x) => [...x, r]) }
+    catch (err) { setQa((x) => [...x, { question: q, error: err.message }]) }
+    finally { setAsking(false) }
+  }
   useEffect(() => {
     const h = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() } }
     window.addEventListener('keydown', h, true)
@@ -91,12 +103,46 @@ function DocWorkspace({ t, onClose }) {
         </div>
         <div className="card flex flex-col min-h-0 overflow-hidden">
           <div className="flex gap-1 p-2 border-b border-slate-100">
-            {[['terms', `Key terms (${fields.length})`], ['findings', `AI findings (${claims.length})`]].map(([k, label]) => (
+            {[['terms', `Key terms (${fields.length})`], ['findings', `AI findings (${claims.length})`], ['ask', `Ask${qa.length ? ` (${qa.length})` : ''}`]].map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-lg px-3 py-2 text-[13px] font-medium ${tab === k ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{label}</button>
             ))}
           </div>
           <div className="flex-1 overflow-y-auto scroll-thin p-4">
-            {tab === 'terms' ? (
+            {tab === 'ask' ? (
+              <div className="space-y-3">
+                <p className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-[12px] text-slate-600 leading-relaxed">Answers come only from <strong>{doc?.filename}</strong>. Each citation is checked against the page text; if the document does not say, the answer is <em>Not specified</em>.</p>
+                {qa.length === 0 && !asking && <Empty icon={Sparkles} title="Ask about this bid document">e.g. “What documents must the seller upload?” or “What is the delivery period?”</Empty>}
+                {qa.map((x, i) => (
+                  <div key={i} className="space-y-2">
+                    <div className="ml-auto max-w-[85%] w-fit rounded-2xl rounded-br-md bg-blue-600 px-3.5 py-2 text-[13px] text-white">{x.question}</div>
+                    <div className="rounded-2xl rounded-bl-md border border-slate-200 bg-white p-3.5">
+                      {x.error ? <div className="text-[13px] text-red-700">{x.error}</div> : (
+                        <>
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <Sparkles size={13} className="text-blue-600" />
+                            {x.status === 'verified' && <Badge tone="green"><ShieldCheck size={11} />Citations verified</Badge>}
+                            {x.status === 'requires_verification' && <Badge tone="amber"><AlertTriangle size={11} />Requires verification</Badge>}
+                            {x.status === 'not_found' && <Badge tone="slate">Not in this document</Badge>}
+                          </div>
+                          <div className="text-[13px] text-slate-800 leading-relaxed whitespace-pre-wrap">{x.answer}</div>
+                          {x.citations?.length > 0 && (
+                            <ul className="mt-2.5 space-y-1.5">
+                              {x.citations.map((c, j) => (
+                                <li key={j} className="text-[11.5px] text-slate-500 flex gap-1.5 items-start">
+                                  <PageChip source={c} onOpen={open} />
+                                  <span className={`italic ${c.status === 'verified' ? '' : 'text-amber-700'}`}>“{c.quote}”{c.status !== 'verified' && ' (not found on the page)'}</span>
+                                </li>))}
+                            </ul>
+                          )}
+                          <div className="mt-2 text-[10.5px] text-slate-400">{x.method?.replace(/^llm:/, 'Answered by ')}</div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {asking && <div className="flex items-center gap-2 text-[12.5px] text-slate-500"><Loader2 size={14} className="animate-spin" />Reading the document…</div>}
+              </div>
+            ) : tab === 'terms' ? (
               <>
                 <p className="mb-3 rounded-xl bg-slate-50 border border-slate-100 p-3 text-[12px] text-slate-600 leading-relaxed">Read deterministically from GeM’s standard bid fields. Fields the document does not state are shown as <em>Not specified</em>, never guessed.</p>
                 {fields.map(([k, label, render]) => (
@@ -132,6 +178,11 @@ function DocWorkspace({ t, onClose }) {
               </>
             )}
           </div>
+          <form onSubmit={ask} className="border-t border-slate-100 p-3 flex gap-2">
+            <input className="input rounded-xl py-2" placeholder="Ask about this document…" value={question} maxLength={500}
+              onChange={(e) => setQuestion(e.target.value)} aria-label="Ask a question about this document" />
+            <button className="btn-primary rounded-xl px-3" disabled={asking || !question.trim()} aria-label="Ask"><SendHorizontal size={15} /></button>
+          </form>
         </div>
       </div>
     </div>, document.body)

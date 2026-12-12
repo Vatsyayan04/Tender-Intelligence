@@ -54,7 +54,7 @@ GEMINI_THINKING_LEVEL = _env("GEMINI_THINKING_LEVEL", "low").lower()
 LLM_DOC_CONTEXT_CHARS = int(_env("LLM_DOC_CONTEXT_CHARS", "0"))
 
 # Optional per-step model override (same provider), e.g. LLM_MODEL_WRITE=gemini-3.5-flash
-TASK_GROUPS = {"relevance": "FILTER", "capability": "MATCH", "doc_analysis": "DOCS", "brief": "WRITE"}
+TASK_GROUPS = {"relevance": "FILTER", "capability": "MATCH", "doc_analysis": "DOCS", "doc_qa": "DOCS", "brief": "WRITE"}
 LLM_TASK_MODELS = {g: _env(f"LLM_MODEL_{g}") for g in ("FILTER", "MATCH", "DOCS", "WRITE")}
 
 

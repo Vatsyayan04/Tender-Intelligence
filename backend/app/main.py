@@ -26,6 +26,7 @@ from .scheduler import reschedule, scheduler_status, start_scheduler, stop_sched
 from .seed import seed
 from .services import briefs as brief_svc
 from .services import digest as digest_svc
+from .services import documents as doc_svc
 from .services import matching as match_svc
 from .services import relevance as rel_svc
 from .timeutil import now_ist
@@ -156,12 +157,22 @@ def overview(db: Session = Depends(get_db)):
     bands = Counter("strong" if m.fit_score >= 75 else "moderate" if m.fit_score >= match_svc.QUALIFY_THRESHOLD else "weak"
                     for m in open_matches)
     latest = sorted(rel_open, key=lambda t: t.discovered_at or utcnow(), reverse=True)[:6]
+    recent_docs = []
+    for a in db.scalars(select(DocumentAnalysis).order_by(DocumentAnalysis.created_at.desc()).limit(6)):
+        doc = db.get(TenderDocument, a.document_id) if a.document_id else None
+        v = a.validation or {}
+        recent_docs.append({"tender_id": a.tender_id, "bid_no": a.tender.bid_no, "title": a.tender.title,
+                            "filename": doc.filename if doc else "", "pages": v.get("pages"),
+                            "claims": (v.get("llm_claims") or {}).get("claims", 0),
+                            "verified": (v.get("llm_claims") or {}).get("verified", 0),
+                            "analysed_at": S.utc_iso(a.created_at)})
     return {
         "today": tasks,
         "deltas": {"relevant_24h": new_24h, "documents_24h": docs_24h},
         "trend": trend,
         "fit_bands": [{"key": k, "value": bands.get(k, 0)} for k in ("strong", "moderate", "weak")],
         "recent_tenders": [S.tender_summary(t) for t in latest],
+        "recent_documents": recent_docs,
         "kpis": {"total_tenders": total, "open_tenders": open_, "relevant_tenders": relevant, "high_fit": high_fit,
                  "upcoming_deadlines": upcoming, "pending_approvals": pending, "documents_analysed": analysed,
                  "live_records": live, "manual_records": total - live},
@@ -288,6 +299,29 @@ def document_file(doc_id: int, db: Session = Depends(get_db)):
         raise HTTPException(403, "Invalid document path")
     # inline so the document workspace can display it; the filename still applies to downloads
     return FileResponse(p, media_type="application/pdf", filename=d.filename, content_disposition_type="inline")
+
+
+class AskIn(BaseModel):
+    question: str
+
+
+@app.post("/api/documents/{doc_id}/ask")
+def ask_document(doc_id: int, body: AskIn, db: Session = Depends(get_db)):
+    """Answer a question from one cached bid document, with page citations verified against its text."""
+    q = (body.question or "").strip()
+    if not q or len(q) > 500:
+        raise HTTPException(400, "Ask a question of 1–500 characters.")
+    d = db.get(TenderDocument, doc_id)
+    if not d or not d.local_path or not Path(d.local_path).exists():
+        raise HTTPException(404, "Document not cached")
+    p = Path(d.local_path).resolve()
+    if config.DOCS_DIR.resolve() not in p.parents:
+        raise HTTPException(403, "Invalid document path")
+    pages = doc_svc.extract_pdf(p)["pages"]
+    try:
+        return doc_svc.answer_question(pages, d.filename, q)
+    except llm.LLMUnavailable as e:
+        raise HTTPException(503, f"AI model unavailable ({str(e)[:120]}). Answers are never produced without it.")
 
 
 # ── clients ─────────────────────────────────────────────────────────────────

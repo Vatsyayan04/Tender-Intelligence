@@ -17,6 +17,7 @@ import hashlib
 import re
 from pathlib import Path
 
+from types import SimpleNamespace
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -489,3 +490,46 @@ def analyse_document(path: str | Path, doc_name: str, tender_title: str, use_llm
 
 def file_sha256(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+# ── document Q&A: grounded answers with verified page citations ─────────────
+class AnswerCitation(BaseModel):
+    page: int = Field(description="page number the quote is copied from")
+    quote: str = Field(description="short verbatim quote copied exactly from that page")
+
+
+class DocAnswer(BaseModel):
+    found: bool = Field(description="false when the document does not contain the answer")
+    answer: str = Field(description="concise answer using only the document")
+    citations: list[AnswerCitation] = Field(description="one citation per statement in the answer")
+
+
+QA_SYSTEM = (
+    "You answer an analyst's question about ONE Indian government (GeM) bid document, for an aerospace & "
+    "defence consultancy. Use ONLY the supplied document text: no outside knowledge, no assumptions. Support every "
+    "statement with a citation: the page number shown as [Page N] and a short quote copied exactly from that page. "
+    "If the document does not answer the question, set found=false, answer 'Not specified in this document.' and "
+    "return no citations."
+)
+
+
+def answer_question(pages: list[str], doc_name: str, question: str) -> dict:
+    """Answer from the document text only. Each citation is checked against the page text; an answer
+    whose citations cannot be verified is returned flagged, never presented as fact."""
+    budget = 5000 if config.LLM_PROVIDER == "ollama" else 30000
+    user = f"Question: {question}\n\n" + llm.wrap_untrusted(_llm_context(pages, budget=budget), doc_name)
+    res, label = llm.complete_json("doc_qa", QA_SYSTEM, user, DocAnswer)
+    cites = []
+    for c in res.citations[:6]:
+        v = verify_claim(SimpleNamespace(text="", quote=c.quote, page=c.page), pages)
+        cites.append({"page": (v["source"] or {}).get("page") or c.page, "document": doc_name, "quote": c.quote.strip(),
+                      "status": v["status"], "note": v.get("note")})
+    verified = sum(1 for c in cites if c["status"] == "verified")
+    if not res.found:
+        status = "not_found"
+    elif cites and verified == len(cites):
+        status = "verified"
+    else:
+        status = "requires_verification"
+    return {"question": question, "answer": res.answer.strip() if res.found else "Not specified in this document.",
+            "status": status, "citations": cites if res.found else [], "method": label}

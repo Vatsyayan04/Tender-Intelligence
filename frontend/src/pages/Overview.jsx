@@ -7,7 +7,7 @@ import { useFetch, Spinner, ErrorBox, EligBadge, ScoreBar, DeadlinePill, Empty, 
 
 const LEVEL = { error: 'bg-red-500', warn: 'bg-amber-500', decision: 'bg-blue-600', info: 'bg-slate-300' }
 // fit bands are ordinal magnitude -> one hue, light to dark
-const BAND = { strong: { label: 'Strong · ≥ 75', color: '#1d4ed8' }, moderate: { label: 'Moderate · 55–74', color: '#60a5fa' }, weak: { label: 'Weak · < 55', color: '#bfdbfe' } }
+const BAND = { strong: { label: 'Strong fit', color: '#1d4ed8' }, moderate: { label: 'Moderate fit', color: '#60a5fa' }, weak: { label: 'Weak fit', color: '#bfdbfe' } }
 // eligibility is a status -> reserved status colours, always shown with a text label
 const ELIG = { eligible: '#059669', potentially_eligible: '#d97706', ineligible: '#dc2626' }
 
@@ -136,7 +136,7 @@ export default function Overview() {
             <Donut data={bandRows} colors={Object.fromEntries(bandRows.map((r) => [r.key, r.color]))} unit="tender × client pairs" centerLabel="pairs evaluated" />
             <Legend rows={bandRows} />
           </div>
-          <p className="px-5 pb-4 -mt-1 text-[11.5px] text-slate-500">Fit = capability 35 · eligibility 25 · experience 15 · financial 10 · geography 10 · strategic 5 (editable in Settings).</p>
+          <p className="px-5 pb-4 -mt-1 text-[11.5px] text-slate-500">Strong ≥ 75 · moderate 55–74 · weak &lt; 55. Fit = capability 35 · eligibility 25 · experience 15 · financial 10 · geography 10 · strategic 5 (editable in Settings).</p>
         </div>
 
         <div className="card">
@@ -229,11 +229,31 @@ export default function Overview() {
           </div>
         </div>
 
-        <div className="card xl:col-span-2">
+        <div className="card">
+          <div className="card-h"><span className="card-t">Recently analysed documents</span><Link to="/tenders" className="link text-[12px]">View all</Link></div>
+          {data.recent_documents.length === 0 ? <Empty icon={FileText} title="No bid documents analysed yet" /> : (
+            <ul className="divide-y divide-slate-100">
+              {data.recent_documents.map((d) => (
+                <li key={`${d.tender_id}-${d.filename}`}>
+                  <Link to={`/tenders/${d.tender_id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
+                    <div className="h-9 w-9 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0"><FileText size={16} /></div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-medium text-slate-900 truncate">{d.filename || d.bid_no}</div>
+                      <div className="text-[11.5px] text-slate-500 truncate">{d.bid_no} · {d.pages ?? '—'} pages · {ago(d.analysed_at)}</div>
+                    </div>
+                    {d.claims > 0 && <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 rounded-md px-1.5 py-0.5 tabular-nums" title="AI findings verified on the cited page">{d.verified}/{d.claims} verified</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="card">
           <div className="card-h"><span className="card-t">Recent agent activity</span><Link to="/agent" className="link text-[12px] flex items-center gap-1">Agent console<ArrowRight size={12} /></Link></div>
           <ul className="divide-y divide-slate-100">
             {data.recent_activity.length === 0 && <Empty icon={Activity} title="No agent activity yet" />}
-            {data.recent_activity.slice(0, 10).map((e) => (
+            {data.recent_activity.slice(0, 7).map((e) => (
               <li key={e.id} className="px-5 py-2.5 flex gap-3 items-start">
                 <span className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${LEVEL[e.level] || LEVEL.info}`} />
                 <div className="flex-1 min-w-0 text-[12.5px] text-slate-700 leading-snug">{e.message}</div>
