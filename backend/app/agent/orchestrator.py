@@ -192,13 +192,14 @@ class Run:
     def filter(self) -> None:
         self.step_start("filter")
         tenders = self.db.scalars(select(Tender).where(Tender.status == "open")).all()
-        llm_on = self.use_llm and llm.is_enabled()
+        llm_on = self.use_llm and llm.is_available()        # primary or fallback, for new work
+        upgrade_on = self.use_llm and llm.is_enabled()      # only the primary re-checks other models' verdicts
         todo, refresh = [], set()
         for t in tenders:
             if (t.relevance_input_hash != rel_svc.input_hash(t) or not t.relevance_method
                     or (llm_on and t.relevance_method.startswith("rules") and t.stage1_pass)):
                 todo.append(t)
-            elif llm_on and t.stage1_pass and not llm.is_current(t.relevance_method, "relevance"):
+            elif upgrade_on and t.stage1_pass and not llm.is_current(t.relevance_method, "relevance"):
                 todo.append(t)          # verdict came from a different model: re-check with the current one
                 refresh.add(t.id)
         # Stage 1 first for all, then Stage 2: new/changed tenders before model refreshes, strongest first
@@ -287,7 +288,7 @@ class Run:
             self.event("documents", f"{len(upgrade)} analysed tenders were read without the current model; "
                                     f"re-reading up to {room} with it.", "decision")
         for t in upgrade[:room]:
-            if not llm.is_enabled():
+            if not llm.is_available():
                 self.event("documents", "LLM unavailable again; remaining re-reads deferred to a later run.", "warn")
                 break
             try:
@@ -518,7 +519,9 @@ class Run:
         llm.reset_run_budget()
         self.event("discover", f"Agent run #{self.run_id} started ({self.run.trigger}). LLM: "
                                f"{config.LLM_PROVIDER}/{config.llm_model() or '-'} "
-                               f"({'enabled' if self.use_llm and llm.is_enabled() else 'disabled — rules only'}).")
+                               f"({'enabled' if self.use_llm and llm.is_enabled() else 'unavailable' if self.use_llm else 'disabled — rules only'})"
+                               + (f"; fallback {fb[0]}/{fb[1]} used only while it is unavailable" if (fb := config.fallback()) else "")
+                               + ".")
         try:
             for step in STEPS:
                 try:
@@ -547,7 +550,7 @@ def _doc_upgradable(a: DocumentAnalysis) -> bool:
     model was unavailable, or by a different model, are re-read."""
     lab = a.method or ""
     if "LLM unavailable" in lab:
-        return llm.is_enabled()
+        return llm.is_available()
     return lab.startswith("rules+") and llm.can_upgrade(lab.split("+", 1)[1], "doc_analysis")
 
 

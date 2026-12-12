@@ -165,6 +165,6 @@ data/                        SQLite DB + cached bid PDFs (created at runtime)
 * Consignee addresses are masked by GeM (`*****Udhampur`); only the visible town is used for geographic fit.
 * OCR requires a separate Tesseract install; without it, scanned PDFs are flagged rather than read.
 * Award details reflect the public Bid/RA status listing; award documents themselves are not parsed.
-* Gemini's free tier allows roughly 500 Flash-Lite requests a day; one full run uses about 350–500. On a free key, later steps fall back to labelled templates or rules until the quota resets, and are upgraded on the next run. Use a paid-tier key for daily operation.
+* Gemini's free tier allows roughly 500 Flash-Lite requests a day; one full run uses about 350–500. On a free key, set `LLM_FALLBACK_PROVIDER=ollama` so a local model takes over while Gemini is rate-limited (one Gemini attempt, then the fallback; a daily-quota 429 pauses Gemini for 30 minutes at a time). Without a fallback, later steps use labelled templates or rules. Either way, the output is labelled with the model that produced it and redone by Gemini on the first run after the quota resets. Use a paid-tier key for daily operation.
 * Single-user prototype: no authentication or roles; SQLite; one agent run at a time.
 * Outreach is never sent. Approval only changes workflow state, as specified.

@@ -48,6 +48,20 @@ DEFAULT_MODELS = {
     "anthropic": "claude-haiku-5-5",
     "none": "",
 }
+# Optional fallback provider, used only while the primary is rate-limited or failing (e.g. a local
+# Ollama model while the Gemini free-tier quota is spent). Its answers are labelled with its own model,
+# so they are redone by the primary once it is available again.
+LLM_FALLBACK_PROVIDER = _env("LLM_FALLBACK_PROVIDER", "").lower()
+LLM_FALLBACK_MODEL = _env("LLM_FALLBACK_MODEL", "")
+
+
+def fallback() -> tuple[str, str] | None:
+    p = LLM_FALLBACK_PROVIDER
+    if p in ("", "none") or p == LLM_PROVIDER or LLM_PROVIDER in ("", "none"):
+        return None
+    return p, LLM_FALLBACK_MODEL or DEFAULT_MODELS.get(p, "")
+
+
 # Gemini 3.x thinking level for structured tasks ("low" keeps latency down); empty = model default.
 GEMINI_THINKING_LEVEL = _env("GEMINI_THINKING_LEVEL", "low").lower()
 # Characters of bid-document text sent to the LLM; 0 = auto (small for local models, larger for hosted).
@@ -68,10 +82,10 @@ def llm_model(task: str | None = None) -> str:
     return LLM_MODEL or DEFAULT_MODELS.get(LLM_PROVIDER, "")
 
 
-def doc_context_chars() -> int:
-    if LLM_DOC_CONTEXT_CHARS > 0:
+def doc_context_chars(provider: str | None = None) -> int:
+    if LLM_DOC_CONTEXT_CHARS > 0 and provider in (None, LLM_PROVIDER):
         return LLM_DOC_CONTEXT_CHARS
-    return 5000 if LLM_PROVIDER == "ollama" else 20000
+    return 5000 if (provider or LLM_PROVIDER) == "ollama" else 20000
 
 
 # ── GeM connector ────────────────────────────────────────────────────────────

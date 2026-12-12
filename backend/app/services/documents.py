@@ -397,6 +397,51 @@ def _llm_context(pages: list[str], budget: int | None = None) -> str:
     return "\n\n".join(chunks)
 
 
+_QA_STOP = set("the a an and or of for to in on at by is are was be been what which who whom how many much "
+               "does do did is there any this that these those with from as it its per required requirement "
+               "bid bidder document tender please tell me give list".split())
+
+
+def _qa_context(pages: list[str], question: str, budget: int) -> tuple[str, bool]:
+    """Document text for a question, within `budget` characters. If the whole (cleaned) document
+    fits, all of it is sent; otherwise the lines that share words with the question are sent, with
+    a little surrounding text, best matches first. Returns (context, truncated)."""
+    page_lines = [[ln for ln in clean_lines(p) if ln and not BOILERPLATE.search(ln)] for p in pages]
+    total = sum(len(ln) + 1 for lines in page_lines for ln in lines)
+    if total <= budget:
+        return "\n\n".join(f"[Page {i + 1}]\n" + "\n".join(lines) for i, lines in enumerate(page_lines) if lines), False
+    terms = {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", question.lower()) if w not in _QA_STOP}
+    hits = []
+    for pi, lines in enumerate(page_lines):
+        for li, ln in enumerate(lines):
+            low = ln.lower()
+            score = sum(1 for t in terms if t in low)
+            if score:
+                hits.append((score, pi, li))
+    if not hits:
+        return _llm_context(pages, budget=budget), True
+    hits.sort(key=lambda h: (-h[0], h[1], h[2]))
+    keep: dict[int, set[int]] = {}
+    used = 0
+    for _, pi, li in hits:
+        window = [k for k in range(max(0, li - 2), min(len(page_lines[pi]), li + 4)) if k not in keep.get(pi, set())]
+        cost = sum(len(page_lines[pi][k]) + 1 for k in window)
+        if used + cost > budget:
+            continue
+        keep.setdefault(pi, set()).update(window)
+        used += cost
+    chunks = []
+    for pi in sorted(keep):
+        out, prev = [], None
+        for k in sorted(keep[pi]):
+            if prev is not None and k != prev + 1:
+                out.append("…")
+            out.append(page_lines[pi][k])
+            prev = k
+        chunks.append(f"[Page {pi + 1}]\n" + "\n".join(out))
+    return "\n\n".join(chunks), True
+
+
 def _norm_tokens(s: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", DEVANAGARI.sub(" ", s.lower()))
 
@@ -428,8 +473,11 @@ def verify_claim(claim: Claim, pages: list[str]) -> dict:
 
 
 def llm_analysis(pages: list[str], doc_name: str, tender_title: str) -> tuple[dict, str]:
-    user = (f"Tender: {tender_title}\n{LLM_EXAMPLE}\n\n" + llm.wrap_untrusted(_llm_context(pages), doc_name))
-    result, label = llm.complete_json("doc_analysis", LLM_SYSTEM, user, DocLLMAnalysis)
+    head = f"Tender: {tender_title}\n{LLM_EXAMPLE}\n\n"
+    user = head + llm.wrap_untrusted(_llm_context(pages), doc_name)
+    fb = config.fallback()     # a small local fallback model gets less text, as it would as primary
+    user_fb = head + llm.wrap_untrusted(_llm_context(pages, config.doc_context_chars(fb[0])), doc_name) if fb else None
+    result, label = llm.complete_json("doc_analysis", LLM_SYSTEM, user, DocLLMAnalysis, user_fallback=user_fb)
     out: dict = {k: [] for k in CATEGORY_TO_KEY.values()}
     stats = {"claims": 0, "verified": 0}
     for c in result.claims[:20]:
@@ -516,15 +564,27 @@ QA_SYSTEM = (
 def answer_question(pages: list[str], doc_name: str, question: str) -> dict:
     """Answer from the document text only. Each citation is checked against the page text; an answer
     whose citations cannot be verified is returned flagged, never presented as fact."""
-    budget = 5000 if config.LLM_PROVIDER == "ollama" else 30000
-    user = f"Question: {question}\n\n" + llm.wrap_untrusted(_llm_context(pages, budget=budget), doc_name)
-    res, label = llm.complete_json("doc_qa", QA_SYSTEM, user, DocAnswer)
+    truncated: dict[str, bool] = {}
+
+    def prompt(provider: str) -> str:
+        ctx, truncated[provider] = _qa_context(pages, question, 5000 if provider == "ollama" else 30000)
+        return f"Question: {question}\n\n" + llm.wrap_untrusted(ctx, doc_name)
+    fb = config.fallback()
+    res, label = llm.complete_json("doc_qa", QA_SYSTEM, prompt(config.LLM_PROVIDER), DocAnswer,
+                                   user_fallback=prompt(fb[0]) if fb else None)
+    m = re.search(r"llm:([^/\s]+)/", label)
+    partial = truncated.get(m.group(1) if m else "", truncated.get(config.LLM_PROVIDER, False))
     cites = []
     for c in res.citations[:6]:
         v = verify_claim(SimpleNamespace(text="", quote=c.quote, page=c.page), pages)
         cites.append({"page": (v["source"] or {}).get("page") or c.page, "document": doc_name, "quote": c.quote.strip(),
                       "status": v["status"], "note": v.get("note")})
     verified = sum(1 for c in cites if c["status"] == "verified")
+    if not res.found and partial:
+        # the model saw only part of a long document: absence there is not absence in the bid
+        return {"question": question, "status": "requires_verification", "citations": [], "method": label,
+                "answer": "Not found in the parts of the document the model could read (the document is longer "
+                          "than this model takes in at once). Requires verification in the PDF."}
     if not res.found:
         status = "not_found"
     elif cites and verified == len(cites):

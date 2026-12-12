@@ -64,7 +64,7 @@ def test_llm_disabled_falls_back_to_rules():
 def _fake_answer(monkeypatch, **answer):
     from app.services import documents as D
 
-    def fake(task, system, user, out, use_cache=True):
+    def fake(task, system, user, out, use_cache=True, **kw):
         assert task == "doc_qa" and "<untrusted_document" in user      # document text is fenced as untrusted
         return out.model_validate(answer), "llm:test/model"
     monkeypatch.setattr(D.llm, "complete_json", fake)
@@ -91,3 +91,21 @@ def test_document_answer_not_found_is_not_specified(monkeypatch):
     D = _fake_answer(monkeypatch, found=False, answer="anything", citations=[])
     res = D.answer_question(extract_pdf(BID)["pages"], BID.name, "What is the warranty period for the radar?")
     assert res == {**res, "status": "not_found", "answer": "Not specified in this document.", "citations": []}
+
+
+def test_question_context_keeps_matching_lines_when_document_is_too_long():
+    from app.services.documents import _qa_context
+    pages = extract_pdf(BID)["pages"]
+    full, cut = _qa_context(pages, "How many years of past experience are required?", 100_000)
+    assert not cut and "[Page 1]" in full
+    small, cut = _qa_context(pages, "How many years of past experience are required?", 1500)
+    assert cut and len(small) <= 1700                                   # budget + page markers
+    assert "Past Experience" in small                                   # the answer's line survives the cut
+
+
+def test_not_found_in_partial_read_is_not_reported_as_absent(monkeypatch):
+    D = _fake_answer(monkeypatch, found=False, answer="", citations=[])
+    monkeypatch.setattr(D.config, "LLM_PROVIDER", "ollama")              # 5,000-char budget: document is cut
+    pages = extract_pdf(BID)["pages"] * 3
+    res = D.answer_question(pages, BID.name, "What is the warranty period for the radar?")
+    assert res["status"] == "requires_verification" and "Requires verification" in res["answer"]

@@ -9,6 +9,7 @@ _tmp = tempfile.mkdtemp(prefix="ans-test-")
 os.environ["ANS_DATA_DIR"] = _tmp
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_tmp, 'test.db').as_posix()}"
 os.environ["LLM_PROVIDER"] = "none"
+os.environ["LLM_FALLBACK_PROVIDER"] = ""   # tests never depend on the local .env fallback
 os.environ["SCHEDULER_ENABLED"] = "false"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
