@@ -131,3 +131,16 @@ def test_can_upgrade_template_and_fallback_output_only_when_llm_available(monkey
     assert not llm.can_upgrade("rules", "capability")                     # rules by design stay
     monkeypatch.setattr(llm._State, "open_until", time.time() + 300)
     assert not llm.can_upgrade("template", "brief")                       # nothing to upgrade with
+
+
+def test_document_reread_only_for_unavailable_or_other_model(monkeypatch, gemini):
+    import time
+    from types import SimpleNamespace as A
+    from app.agent.orchestrator import _doc_upgradable
+    lite = config.DEFAULT_MODELS["gemini"]
+    assert _doc_upgradable(A(method="rules (LLM unavailable: circuit open after repeated failures: HTTP 429)"))
+    assert _doc_upgradable(A(method="rules+llm:ollama/qwen3-vl:4b-instruct"))
+    assert not _doc_upgradable(A(method=f"rules+llm:gemini/{lite}"))      # already current
+    assert not _doc_upgradable(A(method="rules"))                          # LLM off or scanned PDF: final
+    monkeypatch.setattr(llm._State, "open_until", time.time() + 300)
+    assert not _doc_upgradable(A(method="rules (LLM unavailable: HTTP 429)"))  # still unavailable

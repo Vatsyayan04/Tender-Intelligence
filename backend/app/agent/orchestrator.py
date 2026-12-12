@@ -14,6 +14,7 @@ import logging
 import threading
 import traceback
 from datetime import timedelta
+from pathlib import Path
 
 from sqlalchemy import func, select
 
@@ -248,10 +249,14 @@ class Run:
         max_docs = int(self.opts.get("max_docs") or config.GEM_MAX_DOCS_PER_RUN)
         cands = self.db.scalars(select(Tender).where(Tender.is_relevant.is_(True), Tender.status == "open")
                                 .order_by(Tender.relevance_score.desc(), Tender.deadline.asc())).all()
-        need = []
+        need, upgrade = [], []
         for t in cands:
             if t.analyses:
-                continue  # analysis exists for this document; unchanged documents are not re-read
+                # unchanged documents are not re-read, unless the model was unavailable (or a different
+                # model read them) and it is available now — new documents always come first
+                if self.use_llm and any(_doc_upgradable(a) for a in t.analyses):
+                    upgrade.append(t)
+                continue
             if not t.document_urls:
                 self.event("documents", f"{t.bid_no}: no public document URL — analysis skipped.", "decision")
                 continue
@@ -276,9 +281,51 @@ class Run:
                 failed += 1
                 self.db.rollback()
                 self.event("documents", f"{t.bid_no}: document analysis failed — {str(e)[:200]}", "error", tender_id=t.id)
+        reanalysed = 0
+        room = max(0, max_docs - analysed - failed)
+        if upgrade and room:
+            self.event("documents", f"{len(upgrade)} analysed tenders were read without the current model; "
+                                    f"re-reading up to {room} with it.", "decision")
+        for t in upgrade[:room]:
+            if not llm.is_enabled():
+                self.event("documents", "LLM unavailable again; remaining re-reads deferred to a later run.", "warn")
+                break
+            try:
+                reanalysed += self._reanalyse(t)
+            except Exception as e:  # noqa: BLE001
+                failed += 1
+                self.db.rollback()
+                self.event("documents", f"{t.bid_no}: re-analysis failed — {str(e)[:200]}", "error", tender_id=t.id)
         total = self.db.scalar(select(func.count()).select_from(DocumentAnalysis))
-        self.step_end("documents", f"Analysed {analysed} bid documents ({failed} failed). {total} analyses on record.",
-                      analysed=analysed, failed=failed, pending=max(0, len(need) - max_docs), total_analyses=total)
+        self.step_end("documents", f"Analysed {analysed} bid documents, re-read {reanalysed} with the current model "
+                                   f"({failed} failed). {total} analyses on record.",
+                      analysed=analysed, reanalysed=reanalysed, failed=failed,
+                      pending=max(0, len(need) - max_docs), upgrade_pending=max(0, len(upgrade) - room),
+                      total_analyses=total)
+
+    def _reanalyse(self, t: Tender) -> int:
+        """Re-read stored PDFs whose analysis lacked the model. The row is updated in place, so the
+        merge order (primary bid first, then RA parent) is unchanged. Returns documents re-read."""
+        n = 0
+        for a in sorted(t.analyses, key=lambda a: a.created_at):
+            if not _doc_upgradable(a):
+                continue
+            doc = self.db.get(TenderDocument, a.document_id) if a.document_id else None
+            if doc is None or not doc.local_path or not Path(doc.local_path).exists():
+                continue
+            result = doc_svc.analyse_document(doc.local_path, doc.filename, t.title, use_llm=True)
+            if "LLM unavailable" in result["method"]:
+                self.event("documents", f"{t.bid_no}: {doc.filename} kept as is ({result['method']}).", "warn", tender_id=t.id)
+                continue
+            old = a.method
+            a.method, a.data, a.validation = result["method"], result["data"], result["validation"]
+            self.db.commit()
+            v = result["validation"]
+            self.event("documents", f"{t.bid_no}: re-read {doc.filename} ({old} → {result['method']}); "
+                                    f"{v['llm_claims'].get('verified', 0)}/{v['llm_claims'].get('claims', 0)} LLM claims verified.",
+                       tender_id=t.id)
+            n += 1
+        return n
 
     def _analyse_tender_doc(self, t: Tender, url: str, depth: int = 0) -> None:
         dl = self.gem.download_bid_document(url)
@@ -493,6 +540,15 @@ class Run:
             self.db.commit()
             self.event("track", f"Run finished: {self.run.status}.")
             self.db.close()
+
+
+def _doc_upgradable(a: DocumentAnalysis) -> bool:
+    """Plain "rules" (LLM switched off, or a scanned PDF) is final; only analyses made while the
+    model was unavailable, or by a different model, are re-read."""
+    lab = a.method or ""
+    if "LLM unavailable" in lab:
+        return llm.is_enabled()
+    return lab.startswith("rules+") and llm.can_upgrade(lab.split("+", 1)[1], "doc_analysis")
 
 
 def latest_analysis(t: Tender) -> dict:
