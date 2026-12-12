@@ -1,0 +1,862 @@
+[
+ {
+  "id": "10186132",
+  "b_id": [
+   10186132
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8291557"
+  ],
+  "b_category_name": [
+   "Unmanned Aerial Vehicle / Drones for Agricultural Purposes (V3)"
+  ],
+  "b_total_quantity": [
+   1
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   1
+  ],
+  "b_type": [
+   0
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-11-18T20:48:20Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T09:00:00Z"
+  ],
+  "bd_category_name": [
+   "Unmanned Aerial Vehicle / Drones for Agricultural Purposes (V3)"
+  ],
+  "b_is_custom_item": [
+   0
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "home_ve66014551_airc_unma_unma"
+  ],
+  "b.b_created_by": [
+   "BUYER@157"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Defence"
+  ],
+  "ba_official_details_deptName": [
+   "Department of Military Affairs"
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "10242351",
+  "b_id": [
+   10242351
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8339904"
+  ],
+  "b_category_name": [
+   "14 inch Cutter,Flat Iron Patti,Jali 1 Inch,Cutter 4 Inch,4 Core Cable 16mm,Drone Parts and Repair,S"
+  ],
+  "b_total_quantity": [
+   405
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   8
+  ],
+  "b_type": [
+   0
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-12-02T09:48:56Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T10:00:00Z"
+  ],
+  "bd_category_name": [
+   "14 inch Cutter,Flat Iron Patti,Jali 1 Inch,Cutter 4 Inch,4 Core Cable 16mm,Drone Parts and Repair,Speaker,Exchange Repair"
+  ],
+  "b_is_custom_item": [
+   0
+  ],
+  "bbt_title": [
+   "TT  and IEG  items"
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "home_boq_boql_boql_boq"
+  ],
+  "b.b_created_by": [
+   "ALPESH@10"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Defence"
+  ],
+  "ba_official_details_deptName": [
+   "Department of Military Affairs"
+  ],
+  "bd_details_is_boq": [
+   true
+  ],
+  "bd_details_new_boq": [
+   true
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "9959382",
+  "b_id": [
+   9959382
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8094471"
+  ],
+  "b_category_name": [
+   "EST OF COMPREHENSIVE DRONE ASSEMBLING LABS CUM PILOTING TRG MODULE FACILITY"
+  ],
+  "b_total_quantity": [
+   1
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   1
+  ],
+  "b_type": [
+   0
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-11-21T18:12:32Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T10:00:00Z"
+  ],
+  "bd_category_name": [
+   "EST OF COMPREHENSIVE DRONE ASSEMBLING LABS CUM PILOTING TRG MODULE FACILITY"
+  ],
+  "b_is_custom_item": [
+   1
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "home_univ_univ_univ_univ"
+  ],
+  "b.b_created_by": [
+   "67engrregt_331"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Defence"
+  ],
+  "ba_official_details_deptName": [
+   "Department of Military Affairs"
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "10283381",
+  "b_id": [
+   10283381
+  ],
+  "b_bid_number": [
+   "GEM/2026/R/785991"
+  ],
+  "b_category_name": [
+   "Drone as a Service - Version 2 - Per Day; Green Zone; Data Post processing with suitable software"
+  ],
+  "b_total_quantity": [
+   10
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   2
+  ],
+  "b_is_bunch": [
+   1
+  ],
+  "b_type": [
+   1
+  ],
+  "b_bid_to_ra": [
+   1
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-12-11T10:00:00Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T10:00:00Z"
+  ],
+  "bd_category_name": [
+   "Drone as a Service - Version 2 - Per Day; Green Zone; Data Post processing with suitable software"
+  ],
+  "b_is_custom_item": [
+   0
+  ],
+  "b_bid_number_parent": [
+   "GEM/2026/B/8090352"
+  ],
+  "b_id_parent": [
+   9954611
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "ra_b_status": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "ra_b_buyer_status": [
+   2
+  ],
+  "b_cat_id": [
+   "services_home_giss_dr11345408"
+  ],
+  "b.b_created_by": [
+   "jmohankumar@2019"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Mines"
+  ],
+  "ba_official_details_deptName": [
+   "NA"
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "10242531",
+  "b_id": [
+   10242531
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8340063"
+  ],
+  "b_category_name": [
+   "JK A4 Paper 70 GSM,Register 160 Pages,File Cover Coloured,White File Cover Laminated,Pencil Apsara,"
+  ],
+  "b_total_quantity": [
+   2015
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   20
+  ],
+  "b_type": [
+   0
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-12-02T10:19:30Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T11:00:00Z"
+  ],
+  "bd_category_name": [
+   "JK A4 Paper 70 GSM,Register 160 Pages,File Cover Coloured,White File Cover Laminated,Pencil Apsara,Eraser Apsra,Sharpener Apsra,Stapler No 10 Small,Fevi Stick 15 gms,Fevicol 200 ml,Highlighter set of 5 colour,Blue Pen V5,Red Pen V5,Sticky Pad 3x4 inch Oddy,Sticky Pad 3x3 inch Oddy,car Dairy,Drone seating Stand,Drone Software Kamikaze,Drone Propeller Repair,Drone Parts Rotating Motor"
+  ],
+  "b_is_custom_item": [
+   0
+  ],
+  "bbt_title": [
+   "TT  and IEG  items"
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "home_boq_boql_boql_boq"
+  ],
+  "b.b_created_by": [
+   "ALPESH@10"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Defence"
+  ],
+  "ba_official_details_deptName": [
+   "Department of Military Affairs"
+  ],
+  "bd_details_is_boq": [
+   true
+  ],
+  "bd_details_new_boq": [
+   true
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "10186918",
+  "b_id": [
+   10186918
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8292216"
+  ],
+  "b_category_name": [
+   "Surveillance Training Drone"
+  ],
+  "b_total_quantity": [
+   2
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   1
+  ],
+  "b_type": [
+   0
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-11-28T10:03:08Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T11:00:00Z"
+  ],
+  "bd_category_name": [
+   "Surveillance Training Drone"
+  ],
+  "b_is_custom_item": [
+   1
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "home_univ_univ_univ_univ"
+  ],
+  "b.b_created_by": [
+   "27mdsracct"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Defence"
+  ],
+  "ba_official_details_deptName": [
+   "Department of Military Affairs"
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "10202777",
+  "b_id": [
+   10202777
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8305822"
+  ],
+  "b_category_name": [
+   "Surveillance Drone / Unmanned Aerial Vehicle (V2)"
+  ],
+  "b_total_quantity": [
+   1
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   1
+  ],
+  "b_type": [
+   0
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-11-23T12:03:56Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T12:00:00Z"
+  ],
+  "bd_category_name": [
+   "Surveillance Drone / Unmanned Aerial Vehicle (V2)"
+  ],
+  "b_is_custom_item": [
+   0
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "home_ve66014551_airc_mili_surv"
+  ],
+  "b.b_created_by": [
+   "siddharthm.353l@gov.in"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Defence"
+  ],
+  "ba_official_details_deptName": [
+   "Department of Military Affairs"
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "10243160",
+  "b_id": [
+   10243160
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8340642"
+  ],
+  "b_category_name": [
+   "GIS related Survey Services - Sq. Kilometer; Agricultural, Forest, Road, Village; 1:1000, 1:2000, 1"
+  ],
+  "b_total_quantity": [
+   15
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   1
+  ],
+  "b_type": [
+   1
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-12-02T14:34:20Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T13:00:00Z"
+  ],
+  "bd_category_name": [
+   "GIS related Survey Services - Sq. Kilometer; Agricultural, Forest, Road, Village; 1:1000, 1:2000, 1:4000; Topographic survey and contouring, Point of interest mapping/geotagging, DGPS, Drone Survey, Contouring and Mapping Survey, Cadastral Survey; SH..,GIS related Survey Services - Sq. Kilometer; Agricultural, Forest, Road, Village; 1:1000, 1:2000, 1:4000; Topographic survey and contouring, Point of interest mapping/geotagging, DGPS, Drone Survey, Contouring and Mapping Survey, Cadastral Survey; SH..,GIS related Survey Services - Sq. Kilometer; Agricultural, Forest, Road, Village; 1:1000, 1:2000, 1:4000; Topographic survey and contouring, Point of interest mapping/geotagging, DGPS, Drone Survey, Contouring and Mapping Survey, Cadastral Survey; SH..,GIS related Survey Services - Sq. Kilometer; Agricultural, Forest, Road, Village; 1:1000, 1:2000, 1:4000; Topographic survey and contouring, Point of interest mapping/geotagging, DGPS, Drone Survey, Contouring and Mapping Survey, Cadastral Survey; SH..,GIS related "
+  ],
+  "b_is_custom_item": [
+   0
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "services_home_giss_gisr"
+  ],
+  "b.b_created_by": [
+   "sks-gsi.cg@gov.in"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Mines"
+  ],
+  "ba_official_details_deptName": [
+   "NA"
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "10243346",
+  "b_id": [
+   10243346
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8340810"
+  ],
+  "b_category_name": [
+   "Humidity and climate control device for drone lab"
+  ],
+  "b_total_quantity": [
+   1
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   1
+  ],
+  "b_type": [
+   0
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-12-02T12:03:38Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T13:00:00Z"
+  ],
+  "bd_category_name": [
+   "Humidity and climate control device for drone lab"
+  ],
+  "b_is_custom_item": [
+   1
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "home_univ_univ_univ_univ"
+  ],
+  "b.b_created_by": [
+   "smredekar2"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Defence"
+  ],
+  "ba_official_details_deptName": [
+   "Department of Military Affairs"
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ },
+ {
+  "id": "10024322",
+  "b_id": [
+   10024322
+  ],
+  "b_bid_number": [
+   "GEM/2026/B/8151172"
+  ],
+  "b_category_name": [
+   "10-Inch FPV Quadcopter/ UAS System (Drone)"
+  ],
+  "b_total_quantity": [
+   1
+  ],
+  "b_status": [
+   1
+  ],
+  "b_bid_type": [
+   1
+  ],
+  "b_is_bunch": [
+   1
+  ],
+  "b_type": [
+   0
+  ],
+  "b_bid_to_ra": [
+   0
+  ],
+  "b_buyer_status": [
+   0
+  ],
+  "b_eval_type": [
+   0
+  ],
+  "final_start_date_sort": [
+   "2026-11-21T14:00:04Z"
+  ],
+  "final_end_date_sort": [
+   "2026-12-12T14:00:00Z"
+  ],
+  "bd_category_name": [
+   "10-Inch FPV Quadcopter/ UAS System (Drone)"
+  ],
+  "b_is_custom_item": [
+   1
+  ],
+  "is_high_value": [
+   false
+  ],
+  "b_ra_to_bid": [
+   1
+  ],
+  "b_is_inactive": [
+   0
+  ],
+  "b_cat_id": [
+   "home_univ_univ_univ_univ"
+  ],
+  "b.b_created_by": [
+   "tatra@123"
+  ],
+  "ba_is_single_packet": [
+   0
+  ],
+  "ba_is_global_tendering": [
+   0
+  ],
+  "ba_is_limited_tendering": [
+   0
+  ],
+  "is_rc_bid": [
+   0
+  ],
+  "ba_official_details_minName": [
+   "Ministry of Defence"
+  ],
+  "ba_official_details_deptName": [
+   "Department of Military Affairs"
+  ],
+  "bid_schedule": [],
+  "parent_bid_schedule": []
+ }
+]
