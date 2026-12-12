@@ -125,7 +125,7 @@ export default function Integrations() {
           <div className="card-h"><span className="card-t">Synchronisation history</span></div>
           {data.recent_syncs.length === 0 ? <Empty title="No syncs yet" /> : (
             <table className="w-full"><tbody>{data.recent_syncs.map((r) => (
-              <tr key={r.run_id}><td className="td">#{r.run_id}</td><td className="td text-slate-600">{fmtDate(r.started_at)}</td><td className="td"><Badge tone={r.discover?.status === 'completed' ? 'green' : r.discover?.status === 'failed' ? 'red' : 'slate'}>{r.discover?.status || r.status}</Badge></td><td className="td text-[12px] text-slate-600">{r.discover?.counts ? `${r.discover.counts.new ?? 0} new · ${r.discover.counts.updated ?? 0} updated · ${r.discover.counts.expired ?? 0} expired` : r.discover?.summary?.slice(0, 80)}</td></tr>
+              <tr key={r.run_id}><td className="td">#{r.run_id}</td><td className="td text-slate-600">{fmtDate(r.started_at)}</td><td className="td"><Badge tone={r.discover?.status === 'completed' ? 'green' : r.discover?.status === 'failed' ? 'red' : r.discover?.status === 'interrupted' ? 'amber' : 'slate'}>{r.discover?.status || r.status}</Badge></td><td className="td text-[12px] text-slate-600">{r.discover?.counts ? `${r.discover.counts.new ?? 0} new · ${r.discover.counts.updated ?? 0} updated · ${r.discover.counts.expired ?? 0} expired` : r.discover?.summary?.slice(0, 80)}</td></tr>
             ))}</tbody></table>
           )}
         </div>
@@ -134,7 +134,7 @@ export default function Integrations() {
           {data.sync_errors.length === 0 ? <div className="p-5 text-[13px] text-slate-500 flex items-center gap-2"><ShieldCheck size={15} className="text-emerald-600" />No synchronisation errors recorded.</div> : (
             <ul className="divide-y divide-slate-100">{data.sync_errors.map((e) => <li key={e.id} className="px-5 py-2 text-[12.5px]"><Badge tone={e.level === 'error' ? 'red' : 'amber'}>{e.level}</Badge> <span className="text-slate-700">{e.message}</span> <span className="text-slate-400 text-[11px]">{ago(e.ts)}</span></li>)}</ul>
           )}
-          <div className="px-5 py-3 border-t border-slate-100 text-[12px] text-slate-500">Registered tools: {data.tools.map((t) => <span key={t} className="font-mono text-[11px] bg-slate-100 rounded px-1 mr-1">{t}()</span>)}</div>
+          <div className="px-5 py-3 border-t border-slate-100 text-[12px] text-slate-500 flex flex-wrap items-center gap-1">Registered tools: {data.tools.map((t) => <span key={t} className="font-mono text-[11px] bg-slate-100 rounded px-1">{t}()</span>)}</div>
         </div>
       </div>
       <div className="space-y-4">

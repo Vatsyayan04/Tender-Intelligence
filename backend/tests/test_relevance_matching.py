@@ -182,3 +182,22 @@ def test_unverified_findings_never_decide_eligibility():
     a = {"mandatory_certifications": claims("The bidder shall possess a Defence Industrial License.", status="requires_verification")}
     res = M.evaluate(tender(), client(), a, use_llm=False)
     assert not any(c["check"] == "Defence Industrial Licence" for c in res["eligibility_checks"])
+
+
+def test_tidy_email_adds_paragraphs_without_changing_words():
+    import re
+    from app.services.briefs import tidy_email
+    block = ("Dear Kavachit Advanced Composites Ltd. Team, ANS has identified a GeM bid for armour panels issued by "
+             "the Indian Army. It is relevant because Kavachit Pvt. Ltd. makes composite armour. The deadline is "
+             "19 Dec 2026, 12:00 PM IST. Eligibility needs verification against the bid document. Our recommended "
+             "next step is to review the ATC. Original tender: https://bidplus.gem.gov.in/showbidDocument/1 "
+             "Business Development Team, ANS — Aerospace & Defence Consulting")
+    out = tidy_email(block)
+    assert out.startswith("Dear Kavachit Advanced Composites Ltd. Team,\n\n")
+    assert "\nOriginal tender: https://bidplus.gem.gov.in/showbidDocument/1\n" in out
+    assert out.endswith("Business Development Team\nANS — Aerospace & Defence Consulting")
+    assert "Kavachit Pvt. Ltd. makes" in out                        # abbreviations are not sentence breaks
+    norm = lambda s: re.sub(r"\s+", " ", s.replace("Development Team, ANS", "Development Team ANS")).strip()
+    assert norm(out) == norm(block)                                 # whitespace only
+    already = "Dear team,\n\nShort note.\n\nRegards"
+    assert tidy_email(already) == already

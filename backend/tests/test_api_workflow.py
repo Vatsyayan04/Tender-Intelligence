@@ -133,9 +133,13 @@ def test_pipeline_survives_gem_outage(client, monkeypatch):
     """A failing source must not crash the run; stored data stays available."""
     from app.agent import orchestrator
 
+    opens = []
+
     class Down:
         def __init__(self, *a, **k): pass
-        def open(self): raise RuntimeError("simulated GeM outage")
+        def open(self):
+            opens.append(1)
+            raise RuntimeError("simulated GeM outage")
         def close(self): pass
     monkeypatch.setattr(orchestrator, "GeMConnector", Down)
     before = client.get("/api/tenders?relevance=all&status=all").json()["total"]
@@ -148,6 +152,7 @@ def test_pipeline_survives_gem_outage(client, monkeypatch):
     src = next(s for s in client.get("/api/sources").json() if s["key"] == "gem")
     assert src["status"] == "down" and "simulated GeM outage" in src["last_error"]
     assert client.get("/api/overview").status_code == 200
+    assert len(opens) == 1          # later steps do not retry a portal that is already known to be down
 
 
 def test_settings_weights_validation(client):
@@ -164,3 +169,36 @@ def test_document_question_needs_the_model(client, imported):
     assert client.post(f"/api/documents/{doc_id}/ask", json={"question": ""}).status_code == 400
     r = client.post(f"/api/documents/{doc_id}/ask", json={"question": "What experience is required?"})
     assert r.status_code == 503 and "never produced without it" in r.json()["detail"]   # LLM disabled in tests
+
+
+def test_closed_bid_blocks_approval_and_withdraws_pending_drafts(client, imported):
+    from app.agent.orchestrator import withdraw_stale_drafts
+    from app.db import SessionLocal
+    from app.models import Tender
+    cs = client.get("/api/clients").json()
+    uav = next(c for c in cs if "Unmanned" in c["name"])
+    client.post(f"/api/clients/{uav['id']}/rematch?use_llm=false")
+    m = next(x for x in client.get(f"/api/matches?client_id={uav['id']}").json() if x["tender_id"] == imported["tender_id"])
+    drafts = client.post(f"/api/matches/{m['id']}/drafts").json()["drafts"]
+    pending = next(x for x in drafts if x["status"] == "pending")
+    with SessionLocal() as db:                       # the bid closes before anyone reviews the draft
+        t = db.get(Tender, imported["tender_id"])
+        keep = t.deadline
+        t.deadline = datetime.now() - timedelta(hours=1)
+        db.commit()
+    try:
+        r = client.post(f"/api/drafts/{pending['id']}/approve", json={})
+        assert r.status_code == 409 and "closed" in r.json()["detail"]
+        assert client.post(f"/api/matches/{m['id']}/drafts").status_code == 400
+        with SessionLocal() as db:
+            assert withdraw_stale_drafts(db) >= 1
+        got = {x["id"]: x for x in client.get("/api/drafts").json()["items"]}[pending["id"]]
+        assert got["status"] == "withdrawn" and "bid has closed" in got["reviewer_note"]
+        assert client.get("/api/drafts").json()["counts"]["withdrawn"] >= 1
+        # approved/rejected decisions are never touched by the agent
+        assert all(x["status"] != "withdrawn" for x in client.get("/api/drafts").json()["items"]
+                   if x["decided_at"] and x["reviewer_note"] in ("", None))
+    finally:
+        with SessionLocal() as db:
+            db.get(Tender, imported["tender_id"]).deadline = keep
+            db.commit()

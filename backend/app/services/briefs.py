@@ -199,11 +199,59 @@ class DraftOut(BaseModel):
     body: str
 
 
+EMAIL_LAYOUT = (" Lay the body out as a real email with line breaks (\\n): the greeting on its own line, a blank line, "
+                "2-3 short paragraphs separated by blank lines, the tender link on its own line, then the sign-off "
+                "lines exactly as given.")
 CHANNEL_GUIDE = {
-    "email": "A client notification email (120-200 words) with a clear subject line.",
+    "email": "A client notification email (120-200 words) with a clear subject line." + EMAIL_LAYOUT,
     "whatsapp": "A short WhatsApp message (max 70 words, no subject, plain text, 1-2 line breaks).",
-    "followup": "A polite follow-up email (80-130 words) sent a few days after the first notification, with a subject line.",
+    "followup": "A polite follow-up email (80-130 words) sent a few days after the first notification, with a subject line."
+                + EMAIL_LAYOUT,
 }
+
+_ABBREV = re.compile(r"\b(Pvt|Ltd|Co|No|Nos|Dr|Mr|Ms|Mrs|St|approx|e\.g|i\.e|etc|Rs|Inc|Govt|Dept|vs)\.$", re.I)
+_LINK_LINE = re.compile(r"\s*((?:Original tender(?: link)?|Tender link|Link)\s*:?\s*https?://\S+|https?://\S+)")
+
+
+def tidy_email(body: str) -> str:
+    """Give a single-block email paragraphs. Whitespace only: no word is added, removed or changed,
+    so it is safe on drafts already written. Bodies that already contain line breaks are left alone."""
+    text = body.strip()
+    if "\n" in text or len(text) < 200:
+        return body
+    sig = ANS_SIGNATURE.split("\n")[0]
+    tail = ""
+    i = text.find(sig)
+    if i > 0:
+        text, tail = text[:i].rstrip(), text[i:].replace(sig + ", ", sig + "\n", 1).replace(sig + " ", sig + "\n", 1)
+    m = re.match(r"((?:Dear|Hello|Hi)\b[^,\n]{0,120},)\s*", text)
+    head = ""
+    if m:
+        head, text = m.group(1), text[m.end():]
+    closing = ""
+    m = re.search(r"\s*((?:Best regards|Warm regards|Kind regards|Regards|Sincerely|Thank you|Thanks)[,.]?)\s*$", text)
+    if m:
+        closing, text = m.group(1), text[:m.start()]
+    links = [l.strip() for l in _LINK_LINE.findall(text)]
+    text = _LINK_LINE.sub("", text).strip()
+    sentences, cur = [], ""
+    for tok in re.split(r"(?<=[.!?])\s+", text):
+        cur = f"{cur} {tok}".strip()
+        if not _ABBREV.search(cur):
+            sentences.append(cur)
+            cur = ""
+    if cur:
+        sentences.append(cur)
+    paras, para = [], []
+    for snt in sentences:
+        para.append(snt)
+        if len(para) == 3 or sum(len(x) for x in para) > 320:
+            paras.append(" ".join(para))
+            para = []
+    if para:
+        paras.append(" ".join(para))
+    blocks = ([head] if head else []) + paras + links + (["\n".join(x for x in (closing, tail) if x)] if (closing or tail) else [])
+    return "\n\n".join(blocks)
 
 
 def template_draft(channel: str, f: dict) -> DraftOut:
@@ -252,6 +300,8 @@ def generate_draft(channel: str, tender, client, match, analysis: dict, use_llm:
                     d.body = d.body.rstrip() + f"\n\nOriginal tender: {f['source_url']}"
                 if channel == "whatsapp":
                     d.subject = ""
+                else:
+                    d.body = tidy_email(d.body)
                 return d, label
             return template_draft(channel, f), "template (LLM draft rejected: unsupported eligibility claim)"
         except llm.LLMUnavailable as e:

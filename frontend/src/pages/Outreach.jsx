@@ -6,7 +6,8 @@ import { useAgent } from '../App'
 import { useFetch, Spinner, ErrorBox, PageHeader, Badge, EligBadge, CopyButton, Empty, fmtDate, fmtIST, download } from '../components/ui'
 
 const CH = { email: { icon: Mail, label: 'Client email' }, whatsapp: { icon: MessageCircle, label: 'WhatsApp' }, followup: { icon: Reply, label: 'Follow-up email' } }
-const ST = { pending: 'blue', approved: 'green', rejected: 'red' }
+const ST = { pending: 'blue', approved: 'green', rejected: 'red', withdrawn: 'slate' }
+const DECIDED = { approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' }
 
 function DraftEditor({ d, onChange }) {
   const [edit, setEdit] = useState(false)
@@ -29,6 +30,7 @@ function DraftEditor({ d, onChange }) {
       </div>
       <div className="p-5">
         <ErrorBox error={err} />
+        {d.status === 'withdrawn' && d.reviewer_note && <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[12.5px] text-slate-700 flex gap-2"><ShieldAlert size={15} className="shrink-0 mt-0.5 text-slate-500" />{d.reviewer_note} It cannot be approved while that remains true.</div>}
         {edit ? (
           <div className="space-y-2">
             {d.channel !== 'whatsapp' && <input className="input font-medium" value={subject} onChange={(e) => setSubject(e.target.value)} />}
@@ -50,8 +52,8 @@ function DraftEditor({ d, onChange }) {
             <button className="btn-secondary" disabled={!!busy} onClick={() => setEdit(true)}><Pencil size={14} />Edit</button>
           </>}
           {d.status !== 'pending' && <button className="btn-secondary" disabled={!!busy} onClick={() => act('reopen', () => api.post(`/drafts/${d.id}/reopen`))}><RotateCcw size={14} />Reopen</button>}
-          <button className="btn-ghost" disabled={!!busy} onClick={() => act('regen', () => api.post(`/drafts/${d.id}/regenerate`))}><RefreshCw size={14} className={busy === 'regen' ? 'animate-spin' : ''} />{busy === 'regen' ? 'Regenerating…' : 'Regenerate'}</button>
-          <span className="ml-auto text-[11.5px] text-slate-500">{d.decided_at ? `${d.status === 'approved' ? 'Approved' : 'Rejected'} ${fmtDate(d.decided_at)}` : `Created ${fmtDate(d.created_at)}`}</span>
+          {d.status !== 'withdrawn' && <button className="btn-ghost" disabled={!!busy} onClick={() => act('regen', () => api.post(`/drafts/${d.id}/regenerate`))}><RefreshCw size={14} className={busy === 'regen' ? 'animate-spin' : ''} />{busy === 'regen' ? 'Regenerating…' : 'Regenerate'}</button>}
+          <span className="ml-auto text-[11.5px] text-slate-500">{d.decided_at ? `${DECIDED[d.status] || 'Updated'} ${fmtDate(d.decided_at)}` : `Created ${fmtDate(d.created_at)}`}</span>
         </div>
       )}
       {d.status === 'approved' && <div className="px-5 pb-3 text-[11.5px] text-slate-500 flex items-center gap-1.5"><Send size={12} />Approved for sending. This prototype records the approval only — no message is sent externally.</div>}
@@ -73,7 +75,7 @@ export default function Outreach() {
     <>
       <PageHeader title="Outreach Center" subtitle="AI-drafted client communications on behalf of ANS. Nothing leaves the platform without explicit human approval." />
       <div className="flex gap-1 mb-4">
-        {['pending', 'approved', 'rejected', ''].map((s) => (
+        {['pending', 'approved', 'rejected', 'withdrawn', ''].map((s) => (
           <button key={s} onClick={() => { setStatus(s); setSel(null) }} className={`btn ${status === s ? 'bg-navy-900 text-white' : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
             {s ? s[0].toUpperCase() + s.slice(1) : 'All'}{data?.counts && s && <span className="ml-1 opacity-70 tabular-nums">{data.counts[s]}</span>}
           </button>

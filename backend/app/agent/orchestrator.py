@@ -53,6 +53,7 @@ class Run:
         self.stats: dict = {}
         self.opts = self.run.options or {}
         self.use_llm = self.opts.get("use_llm", True)
+        self.gem_down: str | None = None     # set when GeM failed earlier in this run
         self.gem: GeMConnector | None = None
         self.errors = 0
 
@@ -99,6 +100,7 @@ class Run:
             self.gem.open()
             self.event("discover", "GeM session established (public /all-bids listing, browser session).")
         except GeMBlocked as e:
+            self.gem, self.gem_down = None, f"blocked ({str(e)[:80]})"   # a block is respected: no retries this run
             self._source_down(src, f"Blocked: {e}")
             self.step_end("discover", f"GeM blocked automated access ({e}). Continuing with stored data and manual imports.",
                           status="failed", new=0, updated=0)
@@ -107,7 +109,7 @@ class Run:
             self._source_down(src, str(e))
             self.step_end("discover", f"GeM unavailable ({str(e)[:160]}). Continuing with previously retrieved real data.",
                           status="failed", new=0, updated=0)
-            self.gem = None
+            self.gem, self.gem_down = None, str(e)[:120]
             return
         for kw in keywords:
             try:
@@ -238,7 +240,10 @@ class Run:
         self.step_end("filter", f"Classified {classified} tenders ({len(refresh) - deferred} of them re-checks with the current "
                                 f"model): {s1_pass} passed keyword Stage 1, {relevant} confirmed relevant ({llm_used} by LLM "
                                 f"Stage 2). {len(tenders) - len(todo)} unchanged tenders skipped"
-                                + (f"; {deferred} model re-checks deferred to the next run (LLM budget)" if deferred else "")
+                                + (f"; {deferred} model re-checks deferred to the next run ("
+                                   + ("per-run LLM budget reached" if llm.is_enabled() else
+                                      f"{config.LLM_PROVIDER} paused: {(llm.provider_status()['last_error'] or '')[:50]}")
+                                   + ")" if deferred else "")
                                 + f". {total_rel} open relevant tenders in total.",
                       classified=classified, stage1_pass=s1_pass, relevant=relevant, llm_classified=llm_used,
                       refreshed=len(refresh) - deferred, deferred=deferred,
@@ -265,6 +270,10 @@ class Run:
         self.event("documents", f"{len(need)} relevant tenders lack document analysis; processing up to {max_docs} "
                                 f"(highest relevance first).", "decision")
         analysed = failed = 0
+        if need and self.gem is None and self.gem_down:
+            self.event("documents", f"GeM was unavailable earlier in this run ({self.gem_down}); {min(len(need), max_docs)} "
+                                    f"new document downloads deferred to the next run.", "warn")
+            need = []
         for t in need[:max_docs]:
             if t.source != "gem":
                 continue
@@ -273,6 +282,7 @@ class Run:
                     self.gem = GeMConnector()
                     self.gem.open()
                 except Exception as e:  # noqa: BLE001
+                    self.gem, self.gem_down = None, str(e)[:120]     # later steps must not reuse a broken session
                     self.event("documents", f"Cannot open GeM session for downloads: {e}", "error")
                     break
             try:
@@ -429,7 +439,8 @@ class Run:
     def brief(self) -> None:
         self.step_start("brief")
         limit = int(self.opts.get("max_briefs", 15))
-        ms = self.db.scalars(select(Match).where(Match.qualified.is_(True)).order_by(Match.fit_score.desc())).all()
+        ms = [m for m in self.db.scalars(select(Match).where(Match.qualified.is_(True)).order_by(Match.fit_score.desc()))
+              if outreach_block(m) is None]        # closed bids and confirmed-ineligible matches get no new brief
         made = 0
         for m in ms:
             if made >= limit:
@@ -455,7 +466,12 @@ class Run:
     # ── step 6: outreach ─────────────────────────────────────────────────────
     def outreach(self) -> None:
         self.step_start("outreach")
-        ms = self.db.scalars(select(Match).where(Match.qualified.is_(True)).order_by(Match.fit_score.desc())).all()
+        withdrawn = withdraw_stale_drafts(self.db)
+        if withdrawn:
+            self.event("outreach", f"Withdrew {withdrawn} pending drafts whose bid has closed or whose match is no longer "
+                                   f"qualified/eligible (reason noted on each; a reviewer can reopen them).", "decision")
+        ms = [m for m in self.db.scalars(select(Match).where(Match.qualified.is_(True)).order_by(Match.fit_score.desc()))
+              if outreach_block(m) is None]
         made = 0
         for m in ms:
             if not m.brief:
@@ -516,6 +532,13 @@ class Run:
 
     # ── main ─────────────────────────────────────────────────────────────────
     def execute(self) -> None:
+        _keep_awake(True)
+        try:
+            self._execute()
+        finally:
+            _keep_awake(False)
+
+    def _execute(self) -> None:
         llm.reset_run_budget()
         self.event("discover", f"Agent run #{self.run_id} started ({self.run.trigger}). LLM: "
                                f"{config.LLM_PROVIDER}/{config.llm_model() or '-'} "
@@ -543,6 +566,44 @@ class Run:
             self.db.commit()
             self.event("track", f"Run finished: {self.run.status}.")
             self.db.close()
+
+
+def _keep_awake(on: bool) -> None:
+    """Ask Windows not to idle-sleep while a run is in progress (a sleeping laptop freezes the run
+    mid-step). Per-thread and released when the run ends; a closed lid still sleeps. No-op elsewhere."""
+    import sys
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if on else 0))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def outreach_block(m: Match) -> str | None:
+    """Why outreach for this match must not go ahead now, or None if it may."""
+    t = m.tender
+    if t.status != "open" or (t.deadline is not None and t.deadline < now_ist()):
+        return "the bid has closed"
+    if m.eligibility_status == "ineligible":
+        return "a confirmed eligibility failure"
+    return None
+
+
+def withdraw_stale_drafts(db) -> int:
+    """Pending drafts leave the approval queue when their bid closes or their match stops being a
+    qualified, eligible recommendation. Human decisions (approved/rejected) are never changed."""
+    n = 0
+    for d in db.scalars(select(OutreachDraft).where(OutreachDraft.status == "pending")):
+        reason = outreach_block(d.match) or (None if d.match.qualified else "the match is no longer qualified")
+        if reason:
+            d.status, d.decided_at = "withdrawn", utcnow()
+            d.reviewer_note = f"Withdrawn by the agent: {reason}."
+            n += 1
+    db.commit()
+    return n
 
 
 def _doc_upgradable(a: DocumentAnalysis) -> bool:

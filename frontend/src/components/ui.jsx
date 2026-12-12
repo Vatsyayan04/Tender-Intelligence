@@ -107,7 +107,7 @@ export function DeadlinePill({ days }) {
   if (days === null || days === undefined) return <Badge>No deadline</Badge>
   if (days < 0) return <Badge tone="slate">Closed</Badge>
   if (days < 1) return <Badge tone="red">{Math.max(0, Math.round(days * 24))}h left</Badge>
-  if (days <= 2) return <Badge tone="red">{Math.floor(days)}d left</Badge>
+  if (days <= 2) return <Badge tone="red">{Math.floor(days)}d {Math.round((days - Math.floor(days)) * 24)}h left</Badge>
   if (days <= 5) return <Badge tone="orange">{Math.floor(days)}d left</Badge>
   if (days <= 10) return <Badge tone="amber">{Math.floor(days)}d left</Badge>
   return <Badge tone="slate">{Math.floor(days)}d left</Badge>

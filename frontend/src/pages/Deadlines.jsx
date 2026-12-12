@@ -11,6 +11,16 @@ const URG = {
   expired: { tone: 'slate', label: 'Expired', bar: 'bg-slate-200' },
 }
 
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+// days_left is fractional days (negative once closed)
+function timeLeft(d) {
+  const h = Math.round(Math.abs(d) * 24)
+  if (d < 0) return h < 24 ? `closed ${plural(h, 'hour')} ago` : `closed ${plural(Math.floor(-d), 'day')} ago`
+  if (h < 24) return `${plural(h, 'hour')} left`
+  if (d < 3) return `${Math.floor(d)}d ${h - Math.floor(d) * 24}h left`
+  return `${plural(Math.floor(d), 'day')} left`
+}
+
 export default function Deadlines() {
   const { tick } = useAgent()
   const [days, setDays] = useState(30)
@@ -39,7 +49,7 @@ export default function Deadlines() {
                 const u = URG[t.urgency]
                 return (
                   <tr key={t.id} className={t.urgency === 'expired' ? 'opacity-60' : 'hover:bg-slate-50'}>
-                    <td className="td"><div className="flex gap-2.5"><span className={`w-1 rounded-full ${u.bar}`} /><div><div className="font-medium tabular-nums">{fmtIST(t.deadline)}</div><div className="text-[11.5px] text-slate-500">{t.days_left < 0 ? `closed ${Math.abs(Math.floor(t.days_left))}d ago` : t.days_left < 1 ? `${Math.round(t.days_left * 24)} hours left` : `${Math.floor(t.days_left)} days left`}</div></div></div></td>
+                    <td className="td"><div className="flex gap-2.5"><span className={`w-1 rounded-full ${u.bar}`} /><div><div className="font-medium tabular-nums">{fmtIST(t.deadline)}</div><div className="text-[11.5px] text-slate-500">{timeLeft(t.days_left)}</div></div></div></td>
                     <td className="td max-w-[420px]"><Link to={`/tenders/${t.id}`} className="font-medium text-slate-900 hover:text-blue-700 line-clamp-2">{t.title}</Link><div className="text-[11.5px] text-slate-500"><span className="font-mono">{t.bid_no}</span> · {t.organization}</div></td>
                     <td className="td"><Badge tone={u.tone}>{t.urgency === 'expired' ? 'Expired' : t.urgency[0].toUpperCase() + t.urgency.slice(1)}</Badge></td>
                     <td className="td">{t.clients.length ? t.clients.map((c) => <div key={c.match_id} className="flex items-center gap-2 text-[12px] mb-1"><Link to={`/matches/${c.match_id}`} className="link">{c.client}</Link><span className="tabular-nums font-semibold">{Math.round(c.fit_score)}</span><EligBadge status={c.eligibility_status} /></div>) : <span className="text-[12px] text-slate-400">No client fit ≥ 40</span>}</td>

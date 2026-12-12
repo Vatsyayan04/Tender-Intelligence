@@ -59,3 +59,25 @@ def test_robots_disallowed_paths_refused():
         GeMConnector.download_bid_document(g, "https://bidplus.gem.gov.in/resources/upload/atc.pdf")
     with pytest.raises(GeMError):
         GeMConnector.download_bid_document(g, "https://example.com/x.pdf")
+
+
+def test_failed_listing_load_stops_playwright(monkeypatch):
+    """A sync Playwright left running blocks every later session in the same thread."""
+    import playwright.sync_api as pw_api
+    from app.connectors import gem as G
+    state = {"stopped": False}
+
+    class Obj:
+        def __getattr__(self, name):
+            return lambda *a, **k: Obj()
+
+    class PW(Obj):
+        def stop(self):
+            state["stopped"] = True
+
+    monkeypatch.setattr(pw_api, "sync_playwright", lambda: type("S", (), {"start": lambda self: PW()})())
+    monkeypatch.setattr(G.GeMConnector, "_load_listing", lambda self: (_ for _ in ()).throw(G.GeMError("HTTP 502")))
+    c = G.GeMConnector()
+    with pytest.raises(G.GeMError):
+        c.open()
+    assert state["stopped"] and c._pw is None

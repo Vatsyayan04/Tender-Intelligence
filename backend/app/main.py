@@ -41,6 +41,18 @@ def _startup() -> None:
         # a run interrupted by a server restart must not look like it is still running
         for r in db.scalars(select(AgentRun).where(AgentRun.status == "running")):
             r.status, r.error, r.finished_at = "failed", "Interrupted by server restart", utcnow()
+        # ...and neither must its steps (also repairs runs interrupted before this check existed)
+        for r in db.scalars(select(AgentRun).where(AgentRun.status != "running")):
+            steps = r.steps or {}
+            if any(v.get("status") in ("running", "pending") for v in steps.values()):
+                r.steps = {k: ({**v, "status": "interrupted", "summary": v.get("summary") or "Interrupted by server restart."}
+                               if v.get("status") in ("running", "pending") else v) for k, v in steps.items()}
+        # older single-block AI emails awaiting review get paragraphs (whitespace only; edited drafts untouched)
+        for d in db.scalars(select(OutreachDraft).where(OutreachDraft.status == "pending", OutreachDraft.edited.is_(False),
+                                                        OutreachDraft.channel.in_(["email", "followup"]))):
+            tidy = brief_svc.tidy_email(d.body)
+            if tidy != d.body:
+                d.body = tidy
         # keep the subsector taxonomy canonical (older classifications may use free text)
         for t in db.scalars(select(Tender).where(Tender.subsector != "", Tender.subsector.not_in(rel_svc.SUBSECTORS))):
             t.subsector = rel_svc.canonical_subsector(t.subsector)
@@ -499,8 +511,9 @@ def export_brief(mid: int, db: Session = Depends(get_db)):
 @app.post("/api/matches/{mid}/drafts")
 def create_drafts(mid: int, db: Session = Depends(get_db)):
     m = _match(db, mid)
-    if m.eligibility_status == "ineligible":
-        raise HTTPException(400, "Outreach is blocked: confirmed eligibility failure")
+    block = orchestrator.outreach_block(m)
+    if block:
+        raise HTTPException(400, f"Outreach is blocked: {block}")
     have = {d.channel for d in m.drafts}
     for ch in ("email", "whatsapp", "followup"):
         if ch not in have:
@@ -522,8 +535,8 @@ def list_drafts(status: str = "", channel: str = "", db: Session = Depends(get_d
         stmt = stmt.where(OutreachDraft.channel == channel)
     rows = db.scalars(stmt.order_by(OutreachDraft.id.desc())).all()
     counts = Counter(d.status for d in db.scalars(select(OutreachDraft)))
-    return {"counts": {"pending": counts.get("pending", 0), "approved": counts.get("approved", 0),
-                       "rejected": counts.get("rejected", 0)}, "items": [S.draft(d) for d in rows]}
+    return {"counts": {s: counts.get(s, 0) for s in ("pending", "approved", "rejected", "withdrawn")},
+            "items": [S.draft(d) for d in rows]}
 
 
 def _draft(db, did: int) -> OutreachDraft:
@@ -561,6 +574,9 @@ class Decision(BaseModel):
 @app.post("/api/drafts/{did}/approve")
 def approve_draft(did: int, body: Decision | None = None, db: Session = Depends(get_db)):
     d = _draft(db, did)
+    block = orchestrator.outreach_block(d.match)       # re-checked at approval: the match may have changed
+    if block:
+        raise HTTPException(409, f"Cannot approve: {block}. Reject the draft or check the match.")
     d.status, d.decided_at, d.reviewer_note = "approved", utcnow(), (body.note if body else "")
     db.commit()
     return S.draft(d)
@@ -586,6 +602,9 @@ def reopen_draft(did: int, db: Session = Depends(get_db)):
 def regenerate_draft(did: int, db: Session = Depends(get_db)):
     d = _draft(db, did)
     m = d.match
+    block = orchestrator.outreach_block(m)
+    if block:
+        raise HTTPException(409, f"Cannot regenerate: {block}.")
     new, method = brief_svc.generate_draft(d.channel, m.tender, m.client, m, orchestrator.latest_analysis(m.tender),
                                            variation=d.version + 1)
     d.subject, d.body, d.method = new.subject, new.body, method

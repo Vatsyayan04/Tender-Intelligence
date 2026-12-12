@@ -178,7 +178,12 @@ class GeMConnector:
         self._ctx = self._browser.new_context(accept_downloads=True, locale="en-IN",
                                               extra_http_headers={"X-Client-Note": USER_AGENT_NOTE})
         self._page = self._ctx.new_page()
-        self._load_listing()
+        try:
+            self._load_listing()
+        except BaseException:
+            # stop Playwright too: a sync instance left running blocks every later session in this thread
+            self.close()
+            raise
 
     def close(self) -> None:
         for obj in (self._ctx, self._browser):
@@ -195,19 +200,26 @@ class GeMConnector:
         self._pw = self._browser = self._ctx = self._page = None
 
     def _load_listing(self) -> None:
+        last = "timeout"
         for attempt in range(3):
             try:
-                self._page.goto(LISTING_URL, wait_until="domcontentloaded", timeout=60000)
+                resp = self._page.goto(LISTING_URL, wait_until="domcontentloaded", timeout=60000)
+                if resp is not None and resp.status >= 500:
+                    # portal-side outage (e.g. 502 Bad Gateway): no point waiting for the form
+                    last = f"the portal returned HTTP {resp.status}"
+                    raise GeMError(last)
                 self._page.wait_for_selector("#chash", state="attached", timeout=45000)
                 self._check_not_blocked()
                 return
             except GeMBlocked:
                 raise
             except Exception as e:  # noqa: BLE001
+                if not isinstance(e, GeMError):
+                    last = "timeout"
                 log.warning("GeM listing load attempt %d failed: %s", attempt + 1, e)
                 time.sleep(3 * (attempt + 1))
         self._check_not_blocked()
-        raise GeMError("GeM listing page did not load (timeout)")
+        raise GeMError(f"GeM listing page did not load ({last})")
 
     def _check_not_blocked(self) -> None:
         html = (self._page.content() or "").lower()

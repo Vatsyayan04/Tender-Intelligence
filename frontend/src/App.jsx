@@ -1,17 +1,17 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, FileSearch, Building2, Target, Send, CalendarClock, Activity, Plug, Newspaper, Settings as Cog, Play, Loader2, CheckCircle2, AlertTriangle, Search, Bell, ShieldCheck } from 'lucide-react'
 import { api } from './api'
-import Overview from './pages/Overview'
-import Tenders from './pages/Tenders'
-import Clients from './pages/Clients'
-import Matches from './pages/Matches'
-import Outreach from './pages/Outreach'
-import Deadlines from './pages/Deadlines'
-import AgentActivity from './pages/AgentActivity'
-import Integrations from './pages/Integrations'
-import Digest from './pages/Digest'
-import Settings from './pages/Settings'
+const Overview = lazy(() => import('./pages/Overview'))
+const Tenders = lazy(() => import('./pages/Tenders'))
+const Clients = lazy(() => import('./pages/Clients'))
+const Matches = lazy(() => import('./pages/Matches'))
+const Outreach = lazy(() => import('./pages/Outreach'))
+const Deadlines = lazy(() => import('./pages/Deadlines'))
+const AgentActivity = lazy(() => import('./pages/AgentActivity'))
+const Integrations = lazy(() => import('./pages/Integrations'))
+const Digest = lazy(() => import('./pages/Digest'))
+const Settings = lazy(() => import('./pages/Settings'))
 
 const AgentCtx = createContext(null)
 export const useAgent = () => useContext(AgentCtx)
@@ -193,6 +193,7 @@ export default function App() {
           <TopBar />
           <main className="flex-1 overflow-y-auto scroll-thin">
             <div className="max-w-[1440px] mx-auto px-7 py-7">
+              <Suspense fallback={<div className="py-24 flex justify-center"><Loader2 size={22} className="animate-spin text-slate-400" /></div>}>
               <Routes>
                 <Route path="/" element={<Overview />} />
                 <Route path="/tenders" element={<Tenders />} />
@@ -208,6 +209,7 @@ export default function App() {
                 <Route path="/digest" element={<Digest />} />
                 <Route path="/settings" element={<Settings />} />
               </Routes>
+              </Suspense>
             </div>
           </main>
         </div>
